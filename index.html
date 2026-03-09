@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Stick — Caregiver Dashboard</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0
+        }
+
+        :root {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --surface2: #273449;
+            --border: #334155;
+            --text: #e2e8f0;
+            --muted: #94a3b8;
+            --green: #22c55e;
+            --red: #ef4444;
+            --orange: #f97316;
+            --blue: #3b82f6;
+            --purple: #a855f7;
+            --cyan: #06b6d4;
+            --yellow: #eab308;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            min-height: 100vh
+        }
+
+        
+        #offline-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1.5rem;
+            transition: opacity .6s;
+        }
+
+        #offline-overlay.hidden {
+            opacity: 0;
+            pointer-events: none
+        }
+
+        .offline-icon {
+            font-size: 5rem;
+            animation: float 3s ease-in-out infinite
+        }
+
+        @keyframes float {
+
+            0%,
+            100% {
+                transform: translateY(0)
+            }
+
+            50% {
+                transform: translateY(-18px)
+            }
+        }
+
+        .offline-title {
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--text)
+        }
+
+        .offline-sub {
+            font-size: 1rem;
+            color: var(--muted);
+            text-align: center;
+            max-width: 380px;
+            line-height: 1.7
+        }
+
+        .offline-steps {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.5rem 2rem;
+            max-width: 400px;
+            width: 90%
+        }
+
+        .offline-steps h3 {
+            font-size: .85rem;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            color: var(--muted);
+            margin-bottom: 1rem
+        }
+
+        .offline-step {
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+            padding: .5rem 0;
+            font-size: .9rem;
+            border-bottom: 1px solid var(--border)
+        }
+
+        .offline-step:last-child {
+            border-bottom: none
+        }
+
+        .step-num {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--blue);
+            color: #fff;
+            font-weight: 700;
+            font-size: .8rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0
+        }
+
+        .connecting-dots::after {
+            content: '...';
+            animation: dots 1.5s infinite
+        }
+
+        @keyframes dots {
+            0% {
+                content: '.'
+            }
+
+            33% {
+                content: '..'
+            }
+
+            66% {
+                content: '...'
+            }
+
+            100% {
+                content: '.'
+            }
+        }
+
+        .pulse-ring {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            border: 3px solid var(--blue);
+            animation: ring 2s ease-out infinite;
+            position: absolute
+        }
+
+        @keyframes ring {
+            0% {
+                transform: scale(.8);
+                opacity: 1
+            }
+
+            100% {
+                transform: scale(2.2);
+                opacity: 0
+            }
+        }
+
+        .icon-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 80px;
+            height: 80px
+        }
+
+        
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: .75rem
+        }
+
+        .logo-icon {
+            font-size: 2rem
+        }
+
+        .logo-text h1 {
+            font-size: 1.2rem;
+            font-weight: 700
+        }
+
+        .logo-text p {
+            font-size: .75rem;
+            color: var(--muted)
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: .75rem
+        }
+
+        #live-badge {
+            display: flex;
+            align-items: center;
+            gap: .5rem;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            padding: .35rem .85rem;
+            border-radius: 9999px;
+            font-size: .82rem
+        }
+
+        .pulse-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--green);
+            animation: pulse 1.5s infinite
+        }
+
+        .pulse-dot.offline {
+            background: var(--red)
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1)
+            }
+
+            50% {
+                opacity: .4;
+                transform: scale(1.3)
+            }
+        }
+
+        
+        .tabs {
+            display: flex;
+            gap: .25rem;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 0 2rem;
+            overflow-x: auto
+        }
+
+        .tab {
+            padding: .75rem 1.25rem;
+            font-size: .875rem;
+            font-weight: 500;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            color: var(--muted);
+            white-space: nowrap;
+            transition: all .2s;
+            background: none;
+            border-left: none;
+            border-right: none;
+            border-top: none
+        }
+
+        .tab:hover {
+            color: var(--text)
+        }
+
+        .tab.active {
+            color: var(--blue);
+            border-bottom-color: var(--blue)
+        }
+
+        
+        main {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem
+        }
+
+        .tab-panel {
+            display: none
+        }
+
+        .tab-panel.active {
+            display: block
+        }
+
+        .section-title {
+            font-size: .875rem;
+            font-weight: 600;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            margin-bottom: 1rem;
+            margin-top: 1.5rem
+        }
+
+        .section-title:first-child {
+            margin-top: 0
+        }
+
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: .875rem;
+            margin-bottom: 1.5rem
+        }
+
+        .stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.1rem 1.25rem;
+            transition: border-color .2s
+        }
+
+        .stat-card:hover {
+            border-color: var(--blue)
+        }
+
+        .stat-label {
+            font-size: .75rem;
+            color: var(--muted);
+            margin-bottom: .35rem
+        }
+
+        .stat-value {
+            font-size: 1.75rem;
+            font-weight: 700;
+            line-height: 1
+        }
+
+        .stat-sub {
+            font-size: .7rem;
+            color: var(--muted);
+            margin-top: .3rem
+        }
+
+        .state-normal {
+            color: var(--green)
+        }
+
+        .state-stressed {
+            color: var(--orange)
+        }
+
+        .state-panic {
+            color: var(--red)
+        }
+
+        .state-unknown {
+            color: var(--muted)
+        }
+
+        
+        #status-banner {
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            border: 2px solid;
+            transition: all .5s
+        }
+
+        #status-banner.normal {
+            background: rgba(34, 197, 94, .08);
+            border-color: var(--green)
+        }
+
+        #status-banner.stressed {
+            background: rgba(249, 115, 22, .1);
+            border-color: var(--orange)
+        }
+
+        #status-banner.panic {
+            background: rgba(239, 68, 68, .12);
+            border-color: var(--red);
+            animation: flash .5s infinite alternate
+        }
+
+        @keyframes flash {
+            from {
+                background: rgba(239, 68, 68, .08)
+            }
+
+            to {
+                background: rgba(239, 68, 68, .25)
+            }
+        }
+
+        #status-icon {
+            font-size: 2.25rem
+        }
+
+        #status-label {
+            font-size: 1.3rem;
+            font-weight: 700
+        }
+
+        #status-sub {
+            font-size: .85rem;
+            color: var(--muted);
+            margin-top: .2rem
+        }
+
+        
+        .env-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: .875rem;
+            margin-bottom: 1.5rem
+        }
+
+        .env-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.1rem 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem
+        }
+
+        .env-icon {
+            font-size: 2rem
+        }
+
+        .env-val {
+            font-size: 1.6rem;
+            font-weight: 700
+        }
+
+        .env-label {
+            font-size: .75rem;
+            color: var(--muted)
+        }
+
+        .env-sub {
+            font-size: .7rem;
+            color: var(--muted);
+            margin-top: .15rem
+        }
+
+        .air-good {
+            color: var(--green)
+        }
+
+        .air-moderate {
+            color: var(--yellow)
+        }
+
+        .air-poor {
+            color: var(--red)
+        }
+
+        
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+            gap: 1.25rem;
+            margin-bottom: 1.5rem
+        }
+
+        .chart-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem
+        }
+
+        .chart-card h3 {
+            font-size: .875rem;
+            margin-bottom: .875rem;
+            color: var(--text)
+        }
+
+        .chart-wrap {
+            position: relative;
+            height: 220px
+        }
+
+        
+        .filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .75rem;
+            align-items: center;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem 1.25rem;
+            margin-bottom: 1.5rem
+        }
+
+        .filter-bar label {
+            font-size: .8rem;
+            color: var(--muted)
+        }
+
+        .filter-bar input,
+        .filter-bar select {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            color: var(--text);
+            border-radius: 8px;
+            padding: .4rem .75rem;
+            font-size: .85rem
+        }
+
+        .filter-btn {
+            background: var(--blue);
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            padding: .45rem 1rem;
+            font-size: .85rem;
+            cursor: pointer;
+            font-weight: 600;
+            transition: opacity .2s
+        }
+
+        .filter-btn:hover {
+            opacity: .85
+        }
+
+        .filter-btn.secondary {
+            background: var(--surface2);
+            color: var(--text);
+            border: 1px solid var(--border)
+        }
+
+        
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem
+        }
+
+        .analysis-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem
+        }
+
+        .analysis-card h3 {
+            font-size: .8rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            margin-bottom: .75rem
+        }
+
+        .progress-bar-wrap {
+            background: var(--surface2);
+            border-radius: 9999px;
+            height: 8px;
+            overflow: hidden;
+            margin: .4rem 0
+        }
+
+        .progress-bar {
+            height: 100%;
+            border-radius: 9999px;
+            transition: width .6s
+        }
+
+        .week-row {
+            display: flex;
+            align-items: center;
+            gap: .6rem;
+            padding: .4rem 0;
+            border-bottom: 1px solid var(--border);
+            font-size: .85rem
+        }
+
+        .week-row:last-child {
+            border-bottom: none
+        }
+
+        .week-day {
+            width: 40px;
+            color: var(--muted);
+            font-size: .75rem;
+            flex-shrink: 0
+        }
+
+        .week-bar-wrap {
+            flex: 1;
+            background: var(--surface2);
+            border-radius: 4px;
+            height: 10px;
+            overflow: hidden
+        }
+
+        .week-bar {
+            height: 100%;
+            border-radius: 4px;
+            transition: width .6s
+        }
+
+        .week-val {
+            width: 28px;
+            text-align: right;
+            font-size: .75rem;
+            color: var(--muted);
+            flex-shrink: 0
+        }
+
+        
+        .table-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 1.5rem
+        }
+
+        .table-header {
+            padding: .875rem 1.25rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: .5rem
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse
+        }
+
+        thead th {
+            background: var(--surface2);
+            padding: .65rem 1rem;
+            text-align: left;
+            font-size: .75rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: .04em
+        }
+
+        tbody tr:nth-child(even) {
+            background: rgba(255, 255, 255, .02)
+        }
+
+        tbody td {
+            padding: .65rem 1rem;
+            font-size: .85rem;
+            border-bottom: 1px solid var(--border)
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none
+        }
+
+        .badge {
+            display: inline-block;
+            padding: .15rem .55rem;
+            border-radius: 9999px;
+            font-size: .72rem;
+            font-weight: 600
+        }
+
+        .badge-normal {
+            background: rgba(34, 197, 94, .15);
+            color: var(--green)
+        }
+
+        .badge-stressed {
+            background: rgba(249, 115, 22, .15);
+            color: var(--orange)
+        }
+
+        .badge-panic {
+            background: rgba(239, 68, 68, .2);
+            color: var(--red);
+            font-weight: 700
+        }
+
+        @media(max-width:640px) {
+            main {
+                padding: 1rem
+            }
+
+            .charts-grid,
+            .stats-grid {
+                grid-template-columns: 1fr
+            }
+
+            .tabs {
+                padding: 0 1rem
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    
+    <div id="offline-overlay">
+        <div class="icon-wrap">
+            <div class="pulse-ring"></div>
+            <div class="offline-icon">🦯</div>
+        </div>
+        <div class="offline-title">Device Not Connected</div>
+        <div class="offline-sub connecting-dots">Waiting for Smart Stick to come online</div>
+        <div class="offline-steps">
+            <h3>How to power up the device</h3>
+            <div class="offline-step">
+                <div class="step-num">1</div><span>Connect ESP32 to power bank via Micro USB</span>
+            </div>
+            <div class="offline-step">
+                <div class="step-num">2</div><span>Wait for 2 short boot beeps 🔔🔔</span>
+            </div>
+            <div class="offline-step">
+                <div class="step-num">3</div><span>ESP32 connects to Wi-Fi automatically</span>
+            </div>
+            <div class="offline-step">
+                <div class="step-num">4</div><span>Dashboard updates live within 5 seconds</span>
+            </div>
+        </div>
+        <div style="font-size:.8rem;color:var(--muted)">Dashboard auto-refreshes — no action needed</div>
+    </div>
+
+    
+    <header>
+        <div class="logo">
+            <span class="logo-icon">🦯</span>
+            <div class="logo-text">
+                <h1>Smart Stick Dashboard</h1>
+                <p>Caregiver Monitoring Portal</p>
+            </div>
+        </div>
+        <div class="header-right">
+            <div id="live-badge">
+                <div class="pulse-dot" id="dot"></div>
+                <span id="conn-label">Connecting…</span>
+                <span id="last-update" style="color:var(--muted);font-size:.75rem;margin-left:.3rem">—</span>
+            </div>
+        </div>
+    </header>
+
+    
+    <div class="tabs">
+        <button class="tab active" onclick="switchTab('live')">📡 Live Monitor</button>
+        <button class="tab" onclick="switchTab('environment')">🌡️ Environment</button>
+        <button class="tab" onclick="switchTab('history')">📋 Event History</button>
+        <button class="tab" onclick="switchTab('analytics')">📊 Analytics</button>
+    </div>
+
+    <main>
+
+        
+        <div class="tab-panel active" id="tab-live">
+            <div id="status-banner" class="normal">
+                <div id="status-icon">😊</div>
+                <div>
+                    <div id="status-label">Normal — Calm</div>
+                    <div id="status-sub">User appears calm and walking normally</div>
+                </div>
+            </div>
+
+            <p class="section-title">Live Sensor Readings</p>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Current State</div>
+                    <div id="card-state" class="stat-value state-unknown">—</div>
+                    <div class="stat-sub">Sensor fusion</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Grip Pressure</div>
+                    <div id="card-pressure" class="stat-value" style="color:var(--blue)">—</div>
+                    <div class="stat-sub">ADC 0–4095</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Motion Intensity</div>
+                    <div id="card-accel" class="stat-value" style="color:var(--purple)">—</div>
+                    <div class="stat-sub">Accel (g)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Stress Episodes</div>
+                    <div id="card-events" class="stat-value" style="color:var(--orange)">—</div>
+                    <div class="stat-sub">Today — no SMS</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Panic Episodes</div>
+                    <div id="card-panic" class="stat-value" style="color:var(--red)">—</div>
+                    <div class="stat-sub">Today — SMS sent</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Peak Pressure</div>
+                    <div id="card-max-pressure" class="stat-value" style="color:var(--blue)">—</div>
+                    <div class="stat-sub">Today highest</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Peak Motion</div>
+                    <div id="card-max-accel" class="stat-value" style="color:var(--purple)">—</div>
+                    <div class="stat-sub">Today highest</div>
+                </div>
+            </div>
+
+            <p class="section-title">Real-Time Charts</p>
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>✊ Grip Pressure (last 60 readings)</h3>
+                    <div class="chart-wrap"><canvas id="pressureChart"></canvas></div>
+                </div>
+                <div class="chart-card">
+                    <h3>🏃 Motion Intensity (last 60 readings)</h3>
+                    <div class="chart-wrap"><canvas id="accelChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        
+        <div class="tab-panel" id="tab-environment">
+            <p class="section-title">Environmental Sensors — Live</p>
+            <div class="env-grid">
+                <div class="env-card">
+                    <div class="env-icon">🌡️</div>
+                    <div>
+                        <div class="env-val" id="env-temp" style="color:var(--orange)">—</div>
+                        <div class="env-label">Temperature</div>
+                        <div class="env-sub">DHT22 sensor</div>
+                    </div>
+                </div>
+                <div class="env-card">
+                    <div class="env-icon">💧</div>
+                    <div>
+                        <div class="env-val" id="env-humidity" style="color:var(--cyan)">—</div>
+                        <div class="env-label">Humidity</div>
+                        <div class="env-sub">DHT22 sensor</div>
+                    </div>
+                </div>
+                <div class="env-card">
+                    <div class="env-icon">💨</div>
+                    <div>
+                        <div class="env-val" id="env-air">—</div>
+                        <div class="env-label">Air Quality</div>
+                        <div class="env-sub" id="env-air-label">MQ-135 (raw ADC)</div>
+                    </div>
+                </div>
+                <div class="env-card">
+                    <div class="env-icon">🌿</div>
+                    <div>
+                        <div class="env-val" id="env-comfort" style="color:var(--green)">—</div>
+                        <div class="env-label">Comfort Index</div>
+                        <div class="env-sub">Heat index estimate</div>
+                    </div>
+                </div>
+            </div>
+            <p class="section-title">Environmental Charts</p>
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>🌡️ Temperature & Humidity Over Time</h3>
+                    <div class="chart-wrap"><canvas id="tempChart"></canvas></div>
+                </div>
+                <div class="chart-card">
+                    <h3>💨 Air Quality Over Time</h3>
+                    <div class="chart-wrap"><canvas id="airChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        
+        <div class="tab-panel" id="tab-history">
+            <div class="filter-bar">
+                <div><label>From Date</label><br><input type="date" id="filter-from" /></div>
+                <div><label>To Date</label><br><input type="date" id="filter-to" /></div>
+                <div><label>Time From</label><br><input type="time" id="filter-time-from" value="00:00" /></div>
+                <div><label>Time To</label><br><input type="time" id="filter-time-to" value="23:59" /></div>
+                <div><label>State</label><br>
+                    <select id="filter-state">
+                        <option value="ALL">All States</option>
+                        <option value="STRESSED">Stressed</option>
+                        <option value="PANIC">Panic</option>
+                    </select>
+                </div>
+                <div style="display:flex;gap:.5rem;align-items:flex-end">
+                    <button class="filter-btn" onclick="applyFilter()">🔍 Apply</button>
+                    <button class="filter-btn secondary" onclick="clearFilter()">✕ Clear</button>
+                </div>
+            </div>
+            <div class="table-card">
+                <div class="table-header">
+                    <span style="font-weight:600">Stress & Panic Event Log</span>
+                    <span id="history-count" style="font-size:.82rem;color:var(--muted)">Loading…</span>
+                </div>
+                <div style="overflow-x:auto">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>State</th>
+                                <th>Date & Time</th>
+                                <th>Pressure</th>
+                                <th>Motion (g)</th>
+                                <th>Severity</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-tbody">
+                            <tr>
+                                <td colspan="6" style="text-align:center;color:var(--muted);padding:2rem">Waiting for
+                                    data…</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        
+        <div class="tab-panel" id="tab-analytics">
+            <p class="section-title">Daily Summary</p>
+            <div class="analysis-grid">
+                <div class="analysis-card">
+                    <h3>Today's Stress Score</h3>
+                    <div id="stress-score" style="font-size:2.5rem;font-weight:800;color:var(--green);margin:.3rem 0">0%
+                    </div>
+                    <div class="progress-bar-wrap">
+                        <div class="progress-bar" id="stress-bar" style="width:0%;background:var(--green)"></div>
+                    </div>
+                    <div style="font-size:.75rem;color:var(--muted);margin-top:.4rem">Stressed+Panic readings vs total
+                    </div>
+                </div>
+                <div class="analysis-card">
+                    <h3>Today's Event Breakdown</h3>
+                    <div id="events-breakdown" style="font-size:.875rem;line-height:2">Loading…</div>
+                </div>
+                <div class="analysis-card">
+                    <h3>Caregiver Recommendation</h3>
+                    <div id="recommendation" style="font-size:.875rem;line-height:1.8">Loading…</div>
+                </div>
+            </div>
+
+            <p class="section-title">Weekly Pattern (last 7 days)</p>
+            <div class="analysis-grid">
+                <div class="analysis-card" style="grid-column:span 2">
+                    <h3>Stress Events Per Day</h3>
+                    <div id="weekly-bars">
+                        <div style="color:var(--muted);font-size:.85rem">Analysing history…</div>
+                    </div>
+                </div>
+                <div class="analysis-card">
+                    <h3>Time-of-Day Heatmap</h3>
+                    <div id="time-heatmap" style="font-size:.85rem;color:var(--muted)">Analysing…</div>
+                </div>
+            </div>
+
+            <p class="section-title">Weekly Charts</p>
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>📊 Weekly Stress Events</h3>
+                    <div class="chart-wrap"><canvas id="weeklyChart"></canvas></div>
+                </div>
+                <div class="chart-card">
+                    <h3>🕐 Events by Time Slot</h3>
+                    <div class="chart-wrap"><canvas id="timeslotChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCKwIXGksUv8zPsHzGMjZwTkWiNKI0e_g8",
+            authDomain: "smart-stick-16fd6.firebaseapp.com",
+            databaseURL: "https://smart-stick-16fd6-default-rtdb.firebaseio.com",
+            projectId: "smart-stick-16fd6",
+            storageBucket: "smart-stick-16fd6.firebasestorage.app",
+            messagingSenderId: "747383344226",
+            appId: "1:747383344226:web:c7f020b5a6ab1bf0b0d53b"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        const TAB_NAMES = ['live', 'environment', 'history', 'analytics'];
+        function switchTab(name) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.getElementById('tab-' + name).classList.add('active');
+            document.querySelectorAll('.tab')[TAB_NAMES.indexOf(name)].classList.add('active');
+        }
+
+        let lastDataTime = 0;
+        const overlay = document.getElementById('offline-overlay');
+        function checkOnline() {
+            if (lastDataTime > 0 && Date.now() - lastDataTime > 15000) {
+                overlay.classList.remove('hidden');
+                document.getElementById('dot').classList.add('offline');
+                document.getElementById('conn-label').textContent = 'Offline';
+            }
+        }
+        function showOnline() {
+            overlay.classList.add('hidden');
+            document.getElementById('dot').classList.remove('offline');
+            document.getElementById('conn-label').textContent = 'Live';
+        }
+        setInterval(checkOnline, 5000);
+
+        Chart.defaults.color = '#94a3b8';
+        Chart.defaults.borderColor = '#334155';
+        const MAX_PTS = 60;
+        function makeLineChart(id, label, color, yMin, yMax) {
+            return new Chart(document.getElementById(id).getContext('2d'), {
+                type: 'line',
+                data: { labels: [], datasets: [{ label, data: [], borderColor: color, backgroundColor: color + '33', borderWidth: 2, pointRadius: 2, fill: true, tension: 0.4 }] },
+                options: {
+                    animation: false, responsive: true, maintainAspectRatio: false,
+                    scales: { x: { ticks: { maxTicksLimit: 8, font: { size: 10 } } }, y: { min: yMin, max: yMax, ticks: { font: { size: 10 } } } },
+                    plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } }
+                }
+            });
+        }
+        function pushChart(chart, label, value) {
+            if (chart.data.labels.length >= MAX_PTS) { chart.data.labels.shift(); chart.data.datasets[0].data.shift(); }
+            chart.data.labels.push(label); chart.data.datasets[0].data.push(value); chart.update();
+        }
+
+        const pressureChart = makeLineChart('pressureChart', 'Grip Pressure', '#3b82f6', 0, 4095);
+        const accelChart = makeLineChart('accelChart', 'Motion (g)', '#a855f7', 0, 5);
+        const airChart = makeLineChart('airChart', 'Air Quality', '#22c55e', 0, 4095);
+
+        const tempChart = new Chart(document.getElementById('tempChart').getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: [], datasets: [
+                    { label: 'Temp (°C)', data: [], borderColor: '#f97316', backgroundColor: 'rgba(249,115,22,.1)', borderWidth: 2, pointRadius: 2, fill: true, tension: 0.4, yAxisID: 'y' },
+                    { label: 'Humidity (%)', data: [], borderColor: '#06b6d4', backgroundColor: 'rgba(6,182,212,.05)', borderWidth: 2, pointRadius: 2, fill: false, tension: 0.4, yAxisID: 'y1' }
+                ]
+            },
+            options: {
+                animation: false, responsive: true, maintainAspectRatio: false,
+                scales: {
+                    x: { ticks: { maxTicksLimit: 8, font: { size: 10 } } },
+                    y: { position: 'left', min: 0, max: 60, ticks: { font: { size: 10 } }, title: { display: true, text: '°C', font: { size: 10 } } },
+                    y1: { position: 'right', min: 0, max: 100, ticks: { font: { size: 10 } }, title: { display: true, text: '%', font: { size: 10 } }, grid: { drawOnChartArea: false } }
+                },
+                plugins: { legend: { labels: { font: { size: 11 } } }, tooltip: { mode: 'index', intersect: false } }
+            }
+        });
+
+        const weeklyChart = new Chart(document.getElementById('weeklyChart').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: [], datasets: [
+                    { label: 'Stressed', data: [], backgroundColor: 'rgba(249,115,22,.7)', borderRadius: 4 },
+                    { label: 'Panic', data: [], backgroundColor: 'rgba(239,68,68,.7)', borderRadius: 4 }
+                ]
+            },
+            options: {
+                animation: false, responsive: true, maintainAspectRatio: false,
+                scales: { x: { ticks: { font: { size: 10 } } }, y: { beginAtZero: true, ticks: { stepSize: 1, font: { size: 10 } } } },
+                plugins: { legend: { labels: { font: { size: 11 } } }, tooltip: { mode: 'index', intersect: false } }
+            }
+        });
+
+        const timeslotChart = new Chart(document.getElementById('timeslotChart').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: ['12am-4am', '4am-8am', '8am-12pm', '12pm-4pm', '4pm-8pm', '8pm-12am'],
+                datasets: [{ label: 'Events', data: [0, 0, 0, 0, 0, 0], backgroundColor: 'rgba(168,85,247,.7)', borderRadius: 4 }]
+            },
+            options: {
+                animation: false, responsive: true, maintainAspectRatio: false,
+                scales: { x: { ticks: { font: { size: 10 } } }, y: { beginAtZero: true, ticks: { stepSize: 1, font: { size: 10 } } } },
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        let totalReadings = 0, stressedReadings = 0;
+        db.ref('/livedata').on('value', snap => {
+            const data = snap.val();
+            if (!data) return;
+            lastDataTime = Date.now();
+            showOnline();
+            const timeStr = new Date().toLocaleTimeString();
+            document.getElementById('last-update').textContent = timeStr;
+            const state = data.state || 'UNKNOWN';
+
+            document.getElementById('status-banner').className = state.toLowerCase();
+            const icons = { NORMAL: '😊', STRESSED: '😰', PANIC: '🚨' };
+            const labels = { NORMAL: 'Normal — Calm', STRESSED: 'STRESSED — Elevated grip & motion', PANIC: '🚨 PANIC DETECTED — SMS Sent' };
+            const subs = {
+                NORMAL: 'User appears calm. Grip and motion within normal range.',
+                STRESSED: 'Elevated grip (1200–2000) & motion (2.0–2.5g). Dashboard only — no SMS.',
+                PANIC: 'EXTREME grip (2000+) & motion (2.5g+)! Buzzer + SMS sent to emergency contact.'
+            };
+            document.getElementById('status-icon').textContent = icons[state] || '❓';
+            document.getElementById('status-label').textContent = labels[state] || state;
+            document.getElementById('status-sub').textContent = subs[state] || '';
+
+            const el = document.getElementById('card-state');
+            el.textContent = state;
+            el.className = state === 'PANIC' ? 'stat-value state-panic' : state === 'STRESSED' ? 'stat-value state-stressed' : 'stat-value state-normal';
+            document.getElementById('card-pressure').textContent = data.pressure ?? '—';
+            document.getElementById('card-accel').textContent = data.accel ? parseFloat(data.accel).toFixed(2) + ' g' : '—';
+            document.getElementById('card-events').textContent = data.stressEvents ?? 0;
+            document.getElementById('card-panic').textContent = data.panicEvents ?? 0;
+            document.getElementById('card-max-pressure').textContent = data.maxPressure ?? '—';
+            document.getElementById('card-max-accel').textContent = data.maxAccel ? parseFloat(data.maxAccel).toFixed(2) + ' g' : '—';
+
+            pushChart(pressureChart, timeStr, data.pressure ?? 0);
+            pushChart(accelChart, timeStr, data.accel ? parseFloat(data.accel) : 0);
+
+            if (data.temperature !== undefined) {
+                const t = parseFloat(data.temperature).toFixed(1);
+                const h = parseFloat(data.humidity).toFixed(1);
+                const aq = parseInt(data.airQuality) || 0;
+                document.getElementById('env-temp').textContent = t + '°C';
+                document.getElementById('env-humidity').textContent = h + '%';
+                const airEl = document.getElementById('env-air');
+                airEl.textContent = aq;
+                const airLbl = document.getElementById('env-air-label');
+                if (aq < 1000) { airEl.className = 'env-val air-good'; airLbl.textContent = 'Good air quality'; }
+                else if (aq < 2500) { airEl.className = 'env-val air-moderate'; airLbl.textContent = 'Moderate — some pollutants'; }
+                else { airEl.className = 'env-val air-poor'; airLbl.textContent = '⚠️ Poor air quality'; }
+                const hi = parseFloat(t) + 0.33 * (parseFloat(h) / 100 * 6.105 * Math.exp(17.27 * parseFloat(t) / (237.7 + parseFloat(t)))) - 4.0;
+                const comfortEl = document.getElementById('env-comfort');
+                if (hi < 26) { comfortEl.textContent = '😊 Comfortable'; comfortEl.style.color = 'var(--green)'; }
+                else if (hi < 32) { comfortEl.textContent = '😓 Warm'; comfortEl.style.color = 'var(--orange)'; }
+                else { comfortEl.textContent = '🥵 Hot & Humid'; comfortEl.style.color = 'var(--red)'; }
+                if (tempChart.data.labels.length >= MAX_PTS) { tempChart.data.labels.shift(); tempChart.data.datasets[0].data.shift(); tempChart.data.datasets[1].data.shift(); }
+                tempChart.data.labels.push(timeStr);
+                tempChart.data.datasets[0].data.push(parseFloat(t));
+                tempChart.data.datasets[1].data.push(parseFloat(h));
+                tempChart.update();
+                pushChart(airChart, timeStr, aq);
+            }
+
+            totalReadings++;
+            if (state === 'STRESSED' || state === 'PANIC') stressedReadings++;
+            const pct = totalReadings > 0 ? Math.round(stressedReadings / totalReadings * 100) : 0;
+            document.getElementById('stress-score').textContent = pct + '%';
+            const bar = document.getElementById('stress-bar');
+            bar.style.width = pct + '%';
+            bar.style.background = pct < 20 ? 'var(--green)' : pct < 50 ? 'var(--orange)' : 'var(--red)';
+            const ev = data.stressEvents || 0, pev = data.panicEvents || 0;
+            document.getElementById('events-breakdown').innerHTML = `
+    <div>😰 Stressed: <strong style="color:var(--orange)">${ev}</strong> <small style="color:var(--muted)">(dashboard only)</small></div>
+    <div>🚨 Panic: <strong style="color:var(--red)">${pev}</strong> <small style="color:var(--muted)">(SMS triggered)</small></div>
+    <div>📊 Elevated %: <strong>${pct}%</strong></div>
+    <div>📈 Peak grip: <strong>${data.maxPressure ?? '—'}</strong></div>
+    <div>🏃 Peak motion: <strong>${data.maxAccel ? parseFloat(data.maxAccel).toFixed(2) : '—'} g</strong></div>`;
+            let rec = '';
+            if (pev === 0 && ev === 0) rec = `✅ <strong>Excellent day!</strong> ${data.user || 'User'} is calm. No action needed.`;
+            else if (pev === 0 && ev <= 3) rec = `⚠️ <strong>Mild stress.</strong> ${ev} episode(s) — consider checking in.`;
+            else if (pev <= 2) rec = `🔴 <strong>${pev} PANIC episode(s).</strong> SMS sent. Please verify ${data.user || 'user'} is safe.`;
+            else rec = `🆘 <strong>CRITICAL: ${pev} PANIC episodes today.</strong> Immediate in-person visit required.`;
+            document.getElementById('recommendation').innerHTML = rec;
+        });
+
+        function resolveMs(entry) {
+
+            if (entry.serverTime && typeof entry.serverTime === 'number') {
+                return entry.serverTime;
+            }
+
+            if (entry.key && entry.key.length >= 9) {
+                const PUSH_CHARS = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
+                const keyBody = entry.key.startsWith('-') ? entry.key.slice(1) : entry.key;
+                let ms = 0;
+                for (let i = 0; i < 8; i++) {
+                    ms = ms * 64 + PUSH_CHARS.indexOf(keyBody[i]);
+                }
+                if (ms > 1000000000000) return ms;
+            }
+            return null;
+        }
+
+        function formatDateTime(ms) {
+            if (!ms) return '—';
+            const d = new Date(ms);
+            const pad = n => String(n).padStart(2, '0');
+            return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}, `
+                + `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        }
+
+        let allHistory = [];
+        db.ref('/history').limitToLast(200).on('value', snap => {
+            const data = snap.val();
+            if (!data) { allHistory = []; renderHistory([]); buildAnalytics([]); return; }
+            allHistory = Object.entries(data)
+                .map(([k, v]) => ({ ...v, key: k, _ms: resolveMs({ ...v, key: k }) }))
+                .sort((a, b) => (b._ms || b.timestamp || 0) - (a._ms || a.timestamp || 0));
+            renderHistory(allHistory);
+            buildAnalytics(allHistory);
+        });
+
+        function renderHistory(entries) {
+            const tbody = document.getElementById('history-tbody');
+            document.getElementById('history-count').textContent = entries.length + ' events';
+            if (!entries.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:2rem">No events recorded yet.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = entries.map((e, i) => {
+                const dt = e._ms ? formatDateTime(e._ms) : '—';
+                return `<tr>
+      <td style="color:var(--muted)">${i + 1}</td>
+      <td><span class="badge badge-${(e.state || 'normal').toLowerCase()}">${e.state || '—'}</span></td>
+      <td style="font-family:monospace;font-size:.82rem">${dt}</td>
+      <td>${e.pressure ?? '—'}</td>
+      <td>${e.accel ? parseFloat(e.accel).toFixed(2) : '—'}</td>
+      <td>${getSeverity(e.pressure, e.accel)}</td>
+    </tr>`;
+            }).join('');
+        }
+
+        function applyFilter() {
+            const from = document.getElementById('filter-from').value;
+            const to = document.getElementById('filter-to').value;
+            const tf = document.getElementById('filter-time-from').value;
+            const tt = document.getElementById('filter-time-to').value;
+            const st = document.getElementById('filter-state').value;
+
+            const fromMs = from ? new Date(from + 'T' + (tf || '00:00') + ':00').getTime() : null;
+            const toMs = to ? new Date(to + 'T' + (tt || '23:59') + ':59').getTime() : null;
+
+            const filtered = allHistory.filter(e => {
+
+                if (st !== 'ALL' && e.state !== st) return false;
+
+                if (!fromMs && !toMs) return true;
+
+                if (!e._ms) return false;
+
+                if (fromMs && e._ms < fromMs) return false;
+                if (toMs && e._ms > toMs) return false;
+                return true;
+            });
+            renderHistory(filtered);
+        }
+
+        function clearFilter() {
+            document.getElementById('filter-from').value = '';
+            document.getElementById('filter-to').value = '';
+            document.getElementById('filter-time-from').value = '00:00';
+            document.getElementById('filter-time-to').value = '23:59';
+            document.getElementById('filter-state').value = 'ALL';
+            renderHistory(allHistory);
+        }
+
+        function buildAnalytics(entries) {
+            const days = {}, slots = [0, 0, 0, 0, 0, 0];
+            const today = new Date();
+            for (let i = 6; i >= 0; i--) { const d = new Date(today); d.setDate(d.getDate() - i); days[d.toISOString().slice(0, 10)] = { stressed: 0, panic: 0 }; }
+            entries.forEach(e => {
+                if (!e._ms) return;
+                const d = new Date(e._ms);
+                const key = d.toISOString().slice(0, 10);
+                const slot = Math.min(Math.floor(d.getHours() / 4), 5);
+                if (days[key]) {
+                    if (e.state === 'STRESSED') days[key].stressed++;
+                    if (e.state === 'PANIC') days[key].panic++;
+                }
+                slots[slot]++;
+            });
+            const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            const dayLabels = Object.keys(days).map(k => { const d = new Date(k + 'T00:00:00'); return d.toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric' }); });
+            weeklyChart.data.labels = dayLabels;
+            weeklyChart.data.datasets[0].data = Object.values(days).map(d => d.stressed);
+            weeklyChart.data.datasets[1].data = Object.values(days).map(d => d.panic);
+            weeklyChart.update();
+            timeslotChart.data.datasets[0].data = slots;
+            timeslotChart.update();
+            const maxVal = Math.max(1, ...Object.values(days).map(d => d.stressed + d.panic));
+            document.getElementById('weekly-bars').innerHTML = Object.entries(days).map(([key, val]) => {
+                const d = new Date(key + 'T00:00:00');
+                const total = val.stressed + val.panic;
+                const pct = Math.round(total / maxVal * 100);
+                const color = total === 0 ? 'var(--green)' : total < 3 ? 'var(--orange)' : 'var(--red)';
+                return `<div class="week-row"><div class="week-day">${dayNames[d.getDay()]}<br><span style="font-size:.65rem;color:var(--muted)">${key.slice(5)}</span></div><div class="week-bar-wrap"><div class="week-bar" style="width:${pct}%;background:${color}"></div></div><div class="week-val">${total}</div></div>`;
+            }).join('');
+            const slotNames = ['12am–4am', '4am–8am', '8am–12pm', '12pm–4pm', '4pm–8pm', '8pm–12am'];
+            const maxSlot = Math.max(1, ...slots);
+            document.getElementById('time-heatmap').innerHTML = slots.map((s, i) => {
+                const pct = Math.round(s / maxSlot * 100);
+                const color = s === 0 ? 'var(--green)' : s < 3 ? 'var(--orange)' : 'var(--red)';
+                return `<div class="week-row"><div class="week-day" style="width:64px;font-size:.7rem">${slotNames[i]}</div><div class="week-bar-wrap"><div class="week-bar" style="width:${pct}%;background:${color}"></div></div><div class="week-val">${s}</div></div>`;
+            }).join('');
+        }
+
+        function getSeverity(p, a) {
+            const score = (parseFloat(p) || 0) / 4095 * 0.5 + Math.min(parseFloat(a) || 0, 5) / 5 * 0.5;
+            if (score < 0.4) return '<span style="color:var(--orange)">⚠️ Mild</span>';
+            if (score < 0.7) return '<span style="color:var(--red)">🔴 Moderate</span>';
+            return '<span style="color:#ff0000;font-weight:bold">🆘 Severe</span>';
+        }
+
+        const todayStr = new Date().toISOString().slice(0, 10);
+        document.getElementById('filter-from').value = todayStr;
+        document.getElementById('filter-to').value = todayStr;
+    </script>
+</body>
+
+</html>
